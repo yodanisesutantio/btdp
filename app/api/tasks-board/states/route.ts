@@ -66,8 +66,61 @@ export async function GET(req: Request) {
     }
 
     const hasMore = (items?.length ?? 0) > limit;
-
     const paginatedItems = hasMore ? items?.slice(0, limit) : (items ?? []);
+    const taskUuids = paginatedItems.map((item) => item.uuid);
+
+    const assigneesByTask = new Map<
+      string,
+      {
+        uuid: string;
+        username?: string | null;
+        first_name?: string | null;
+        last_name?: string | null;
+      }[]
+    >();
+
+    if (taskUuids.length > 0) {
+      const { data: assigneeRows, error: assigneeError } = await supabase
+        .from("tasks_board_items_assignee_data")
+        .select(
+          `
+          task_uuid,
+          user_uuid,
+          user:users (
+            uuid,
+            username,
+            first_name,
+            last_name
+          )
+        `,
+        )
+        .in("task_uuid", taskUuids)
+        .is("deleted_at", null);
+
+      if (assigneeError) {
+        return NextResponse.json(
+          { error: assigneeError.message },
+          { status: 400 },
+        );
+      }
+
+      for (const row of assigneeRows ?? []) {
+        if (!row.task_uuid) continue;
+
+        const userObj = Array.isArray(row.user) ? row.user[0] : row.user;
+
+        const formattedAssignee = {
+          uuid: row.user_uuid,
+          username: userObj?.username ?? null,
+          first_name: userObj?.first_name ?? null,
+          last_name: userObj?.last_name ?? null,
+        };
+
+        const existing = assigneesByTask.get(row.task_uuid) ?? [];
+        existing.push(formattedAssignee);
+        assigneesByTask.set(row.task_uuid, existing);
+      }
+    }
 
     const { data: state, error: stateError } = await supabase
       .from("tasks_board_states_data")
@@ -85,6 +138,7 @@ export async function GET(req: Request) {
         ...item,
         state_color: state?.color ?? "dark-gray",
         state_name: state?.title ?? "Backlog",
+        assignees: assigneesByTask.get(item.uuid) ?? [],
       })) ?? [];
 
     const lastItem = mappedItems[mappedItems.length - 1];

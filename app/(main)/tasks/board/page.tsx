@@ -65,6 +65,18 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarGroup,
+  AvatarGroupCount,
+  AvatarImage,
+} from "@/components/ui/avatar";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 export default function TasksBoardPage() {
   return (
@@ -761,6 +773,8 @@ function TasksBoardPageInnerContent() {
     }
   };
 
+  console.log(taskBoard);
+
   return (
     <div className="relative flex flex-col gap-4 w-full justify-center font-sans pb-1 min-w-0 h-full bg-muted">
       <ButtonGroup className="fixed right-6 bottom-6 z-30">
@@ -1145,6 +1159,77 @@ function TasksBoardPageInnerContent() {
                                         </div>
                                       </div>
                                     </Button>
+                                  </div>
+                                </div>
+                                <div className="h-5">
+                                  <div
+                                    className="w-auto max-w-full h-full flex-shrink-0 text-left"
+                                    data-headlessui-state=""
+                                  >
+                                    {(() => {
+                                      const MAX_VISIBLE = 3;
+                                      const assignees = item.assignees ?? [];
+                                      const visibleAssignees = assignees.slice(
+                                        0,
+                                        MAX_VISIBLE,
+                                      );
+                                      const hiddenAssignees =
+                                        assignees.slice(MAX_VISIBLE);
+                                      const remainingCount =
+                                        hiddenAssignees.length;
+
+                                      if (assignees.length === 0) return null;
+
+                                      return (
+                                        <AvatarGroup className="h-full -space-x-1.5">
+                                          {visibleAssignees.map((assignee) => (
+                                            <Tooltip key={assignee.uuid}>
+                                              <TooltipTrigger className="shrink-0">
+                                                <Avatar className="h-5 w-5 cursor-pointer ring-2 ring-background grayscale hover:grayscale-0 transition-all duration-200 ease-out hover:-translate-y-1 hover:scale-125 hover:z-20">
+                                                  {/* <AvatarImage
+                                                    src="https://github.com/shadcn.png"
+                                                    alt={`${assignee.first_name} ${assignee.last_name}`}
+                                                  /> */}
+                                                  <AvatarFallback className="text-[10px] font-medium h-5 w-5">
+                                                    {getContributorInitials(
+                                                      assignee,
+                                                    )}
+                                                  </AvatarFallback>
+                                                </Avatar>
+                                              </TooltipTrigger>
+                                              <TooltipContent
+                                                side="top"
+                                                className="text-xs"
+                                              >
+                                                {assignee.first_name}{" "}
+                                                {assignee.last_name}
+                                              </TooltipContent>
+                                            </Tooltip>
+                                          ))}
+
+                                          {remainingCount > 0 && (
+                                            <Tooltip>
+                                              <TooltipTrigger className="shrink-0">
+                                                <AvatarGroupCount className="h-5 w-5 text-[10px] font-medium ring-2 ring-background cursor-pointer transition-all duration-200 ease-out hover:-translate-y-1 hover:scale-110 hover:z-20">
+                                                  +{remainingCount}
+                                                </AvatarGroupCount>
+                                              </TooltipTrigger>
+                                              <TooltipContent
+                                                side="top"
+                                                className="text-xs"
+                                              >
+                                                {hiddenAssignees
+                                                  .map((a) =>
+                                                    `${a.first_name ?? ""} ${a.last_name ?? ""}`.trim(),
+                                                  )
+                                                  .filter(Boolean)
+                                                  .join(", ")}
+                                              </TooltipContent>
+                                            </Tooltip>
+                                          )}
+                                        </AvatarGroup>
+                                      );
+                                    })()}
                                   </div>
                                 </div>
                               </div>

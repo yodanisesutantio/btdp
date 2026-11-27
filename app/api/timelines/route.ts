@@ -82,19 +82,7 @@ async function getEntitiesMap(
       ? supabase
           .from("tasks_board_items_data")
           .select(
-            `
-              uuid,
-              key,
-              title,
-              priority,
-              board_uuid,
-              deleted_at,
-              tasks_board_states_data (
-                uuid,
-                title,
-                color
-              )
-            `,
+            "uuid, key, title, priority, board_uuid, state_uuid, deleted_at",
           )
           .in("uuid", taskUuids)
       : Promise.resolve({ data: [], error: null }),
@@ -103,6 +91,27 @@ async function getEntitiesMap(
   if (notesRes.error) throw new Error(notesRes.error.message);
   if (sheetsRes.error) throw new Error(sheetsRes.error.message);
   if (tasksRes.error) throw new Error(tasksRes.error.message);
+
+  // Batch fetch states using the plain state_uuid connector
+  const stateUuids = [
+    ...new Set(
+      (tasksRes.data ?? [])
+        .map((t) => t.state_uuid)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+
+  const statesRes =
+    stateUuids.length > 0
+      ? await supabase
+          .from("tasks_board_states_data")
+          .select("uuid, title, color")
+          .in("uuid", stateUuids)
+      : { data: [], error: null };
+
+  if (statesRes.error) throw new Error(statesRes.error.message);
+
+  const statesByUuid = new Map((statesRes.data ?? []).map((s) => [s.uuid, s]));
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const entitiesByUuid = new Map<string, any>();
@@ -114,13 +123,11 @@ async function getEntitiesMap(
     entitiesByUuid.set(sheet.uuid, { ...sheet, _type: "sheets_data" });
   }
   for (const task of tasksRes.data ?? []) {
-    const state = Array.isArray(task.tasks_board_states_data)
-      ? task.tasks_board_states_data[0]
-      : task.tasks_board_states_data;
-
     entitiesByUuid.set(task.uuid, {
       ...task,
-      state: state ?? null,
+      state: task.state_uuid
+        ? (statesByUuid.get(task.state_uuid) ?? null)
+        : null,
       _type: "tasks_board_items_data",
     });
   }
